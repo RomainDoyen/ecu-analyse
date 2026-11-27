@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECU Analyse</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+      <g class="brand-pins">
+        <rect x="0" y="8" width="6" height="2.6" rx="1"/><rect x="0" y="14.7" width="6" height="2.6" rx="1"/><rect x="0" y="21.4" width="6" height="2.6" rx="1"/>
+        <rect x="26" y="8" width="6" height="2.6" rx="1"/><rect x="26" y="14.7" width="6" height="2.6" rx="1"/><rect x="26" y="21.4" width="6" height="2.6" rx="1"/>
+        <rect x="8" y="0" width="2.6" height="6" rx="1"/><rect x="14.7" y="0" width="2.6" height="6" rx="1"/><rect x="21.4" y="0" width="2.6" height="6" rx="1"/>
+        <rect x="8" y="26" width="2.6" height="6" rx="1"/><rect x="14.7" y="26" width="2.6" height="6" rx="1"/><rect x="21.4" y="26" width="2.6" height="6" rx="1"/>
+      </g>
+      <rect class="brand-chip" x="4" y="4" width="24" height="24" rx="4"/>
+      <path class="brand-pulse" d="M8 17h3.6l1.9-6.4 2.6 11 2-7.6 1.4 3H24" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="brand-text">
+      <span class="brand-name">ECU Analyse</span>
+      <span class="brand-sub">Diagnostic ECCS</span>
+    </div>
+    <span class="brand-badge">GA14DE</span>
+  </div>
+  <button id="btn-ai" class="btn btn-primary btn-lg btn-block" type="button">
+    <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7z"/></svg>
+    Préparer le rapport IA
+  </button>
+  <div class="nav-section">
+    <span class="group-label nav-label">Diagnostic</span>
+    <nav id="nav" class="nav" aria-label="Écrans"></nav>
+  </div>
+  <div id="vehicle-card" class="vehicle-card"></div>
+</aside>
+<div class="workspace">
+  <header class="topbar">
+    <div class="topbar-title">
+      <h1 id="top-title">Import</h1>
+      <p id="context" class="context"></p>
+    </div>
+    <div class="top-actions">
+      <button id="btn-import" class="btn" type="button">
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Importer
+        <kbd>Ctrl O</kbd>
+      </button>
+      <button id="btn-export" class="btn" type="button">
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Exporter
+        <kbd>Ctrl E</kbd>
+      </button>
+    </div>
+  </header>
+  <main id="main"></main>
+  <footer class="statusbar">
+    <span id="status" role="status"></span>
+    <span id="status-ai"></span>
+  </footer>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

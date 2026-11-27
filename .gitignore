@@ -1,0 +1,39 @@
+# TinyJS : build de dev et paquets
+.build/
+dist/
+node_modules/
+
+# Données locales de l'app (bibliothèque, réglages)
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+store.json
+
+# Rapports exportés depuis l'app
+rapport-*.html
+rapport-*.md
+rapport-*.pdf
+rapport-*.csv
+evenements*.csv
+
+# Outils d'agents IA
+.claude/
+.agents/
+.ecu-demo.json
+
+# Secrets
+.env
+.env.*
+
+# Journaux
+*.log
+npm-debug.log*
+
+# Système et éditeurs
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.vscode/
+.idea/

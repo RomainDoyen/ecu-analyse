@@ -1,0 +1,12 @@
+{
+  "$schema": "https://tinyjs.app/schema/tinyjs.schema.json",
+  "name": "ecu-analyse",
+  "title": "ECU Analyse",
+  "size": "1440x900",
+  "id": "com.moatrax.ecu-analyse",
+  "version": "0.1.0",
+  "minTinyjsVersion": "0.73.0",
+  "fileExtensions": ["csv"],
+  "openFolders": true,
+  "readAccess": true
+}
