@@ -148,7 +148,7 @@
         <li><strong>Lit</strong> les CSV d’ECU Talk, contrôle l’en-tête et ignore les lignes abîmées en les comptant.</li>
         <li><strong>Date</strong> chaque fichier à partir de son nom, puis regroupe les fichiers d’une même sortie en sessions.</li>
         <li><strong>Calcule</strong> les indicateurs (durée, distance, carburant, extrêmes) et applique 11 règles de diagnostic.</li>
-        <li><strong>Affiche</strong> des courbes synchronisées avec zoom, curseur et bandes de signaux.</li>
+        <li><strong>Affiche</strong> des courbes synchronisées avec zoom par boutons, curseur et bandes de signaux.</li>
         <li><strong>Rédige</strong> un rapport local, ou demande une interprétation à l’IA de votre choix.</li>
       </ul>
       <h3>Principes</h3>
@@ -188,9 +188,9 @@
       <div class="table-wrap"><table>
         <thead><tr><th>Raccourci</th><th>Action</th></tr></thead>
         <tbody>
-          <tr><td><kbd>Ctrl</kbd> <kbd>O</kbd></td><td>Importer des CSV (menu Fichier). <kbd>⌘</kbd> sur macOS.</td></tr>
+          <tr><td><kbd>Ctrl</kbd> <kbd>O</kbd></td><td>Importer des CSV. <kbd>⌘</kbd> sur macOS.</td></tr>
           <tr><td><kbd>Ctrl</kbd> <kbd>E</kbd></td><td>Exporter le rapport en Markdown.</td></tr>
-          <tr><td><kbd>Ctrl</kbd> <kbd>G</kbd></td><td>Générer le rapport (menu Analyse).</td></tr>
+          <tr><td><kbd>Ctrl</kbd> <kbd>G</kbd></td><td>Générer le rapport.</td></tr>
           <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Déplacer le curseur des courbes d’un point, <kbd>Maj</kbd> pour 25 points.</td></tr>
         </tbody>
       </table></div>
@@ -253,7 +253,7 @@
       <div class="table-wrap"><table>
         <thead><tr><th>Geste</th><th>Effet</th></tr></thead>
         <tbody>
-          <tr><td>Molette</td><td>Zoom autour du pointeur.</td></tr>
+          <tr><td>Boutons <strong>+</strong> et <strong>−</strong></td><td>Agrandir ou rétrécir les courbes, autour du curseur.</td></tr>
           <tr><td>Glisser</td><td>Déplacer la fenêtre de temps.</td></tr>
           <tr><td>Double-clic</td><td>Tout afficher.</td></tr>
           <tr><td>Survol ou clic</td><td>Placer le curseur.</td></tr>
@@ -348,10 +348,10 @@
         <thead><tr><th>Bouton</th><th>Résultat</th></tr></thead>
         <tbody>
           <tr><td><strong>Markdown</strong></td><td><code>rapport-ecu.md</code>, texte seul.</td></tr>
-          <tr><td><strong>HTML</strong></td><td><code>rapport-ecu.html</code> autonome, styles et courbes inclus, lisible sans l’app.</td></tr>
+          <tr><td><strong>HTML</strong></td><td><code>rapport-ecu.html</code> autonome, styles et courbes inclus, lisible sans l’app. L’interprétation Markdown y est mise en forme.</td></tr>
           <tr><td><strong>CSV événements</strong></td><td><code>evenements.csv</code> : <code>fichier, type, gravite, debut, fin, texte</code> pour chaque alerte et événement.</td></tr>
           <tr><td><strong>Copier</strong></td><td>Le rapport en Markdown dans le presse-papiers.</td></tr>
-          <tr><td><strong>PDF</strong></td><td>Impression système en thème clair, sans les panneaux de l’app.</td></tr>
+          <tr><td><strong>PDF</strong></td><td>Impression système en thème clair, sans les panneaux de l’app. L’interprétation Markdown y est mise en forme.</td></tr>
         </tbody>
       </table></div>
       <div class="callout"><svg class="icon" width="16" height="16"><use href="#i-info"/></svg><div><p>Le texte retouché, les cases cochées et la discussion sont <strong>enregistrés automatiquement</strong> pour chaque portée et retrouvés au prochain lancement. Le bouton <strong>Recalculer</strong> remet l’interprétation locale.</p></div></div>
@@ -522,6 +522,7 @@
 │       ├── lttb.js        <i>décimation des courbes</i>
 │       ├── dossier.js     <i>dossier compact et consigne IA</i>
 │       ├── report.js      <i>modèle, Markdown et HTML du rapport</i>
+│       ├── markdown.js    <i>interprétation Markdown rendue à l’export</i>
 │       ├── thresholds.js  <i>seuils, véhicule, fournisseurs IA</i>
 │       ├── format.js      <i>nombres, dates et durées à la française</i>
 │       └── escape.js      <i>échappement HTML</i>

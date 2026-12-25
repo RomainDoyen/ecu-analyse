@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { parseFilename, resolveDate } from '../src/shared/filename.js';
 import { lttb } from '../src/shared/lttb.js';
 import { absoluteTimes, parseClock, parseCsv } from '../src/shared/parse.js';
+import { interpretationHtml } from '../src/shared/markdown.js';
 import { analyse } from '../src/shared/rules.js';
 import { buildSessions } from '../src/shared/sessions.js';
 import { combineTotals, summarize } from '../src/shared/stats.js';
@@ -147,6 +148,34 @@ check('décimation', () => {
   assert.equal(reduced.x.length, 50);
   assert.equal(reduced.x[0], 0);
   assert.equal(reduced.x.at(-1), 999);
+});
+
+check('interprétation Markdown rendue pour l’export', () => {
+  const html = interpretationHtml(`## Synthèse
+- **Niveau : à surveiller.** Rien de critique.
+- *Fait mesuré :* eau max 96 °C.
+
+1. **Batterie** : contrôler les cosses.
+2. Pression d’essence.
+
+Ni code défaut dans le dossier.`);
+  assert.match(html, /<h3>Synthèse<\/h3>/);
+  assert.match(html, /<strong>Niveau : à surveiller\.<\/strong>/);
+  assert.match(html, /<em>Fait mesuré :<\/em>/);
+  assert.match(html, /<ul>/);
+  assert.match(html, /<ol>/);
+  assert.match(html, /<p>Ni code défaut dans le dossier\.<\/p>/);
+  assert.doesNotMatch(html, /## Synthèse/);
+  assert.doesNotMatch(html, /\*\*Niveau/);
+  assert.doesNotMatch(html, /contenteditable/);
+});
+
+check('interprétation HTML échappée', () => {
+  const html = interpretationHtml('<script>alert(1)</script> **ok** et fichier _0');
+  assert.doesNotMatch(html, /<script>/);
+  assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.match(html, /<strong>ok<\/strong>/);
+  assert.match(html, /fichier _0/);
 });
 
 if (failed) {

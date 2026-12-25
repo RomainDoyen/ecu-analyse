@@ -8,5 +8,6 @@
   "minTinyjsVersion": "0.73.0",
   "fileExtensions": ["csv"],
   "openFolders": true,
-  "readAccess": true
+  "readAccess": true,
+  "chrome": { "menu": false }
 }

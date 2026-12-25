@@ -4,6 +4,7 @@ import { esc } from '../shared/escape.js';
 import { parseFilename, resolveDate } from '../shared/filename.js';
 import { dateKey, frClock, frClockMs, frDate, frDuration, frNum, parseFrDate } from '../shared/format.js';
 import { absoluteTimes, parseCsv } from '../shared/parse.js';
+import { interpretationHtml } from '../shared/markdown.js';
 import { localInterpretation, reportHtml, reportMarkdown, reportModel } from '../shared/report.js';
 import { analyse, checksFor } from '../shared/rules.js';
 import { buildSessions } from '../shared/sessions.js';
@@ -66,6 +67,11 @@ const state = {
 function setStatus(text) {
   state.status = text;
   if ($('status')) $('status').textContent = text;
+}
+
+function eventTargetElement(event) {
+  const target = event.target;
+  return target instanceof Element ? target : target?.parentElement || null;
 }
 
 function hasKey(provider = state.settings.ai.provider) {
@@ -471,6 +477,7 @@ function draw() {
   const model = chartModel();
   if (!canvas || !model) return;
   drawChart(canvas, model);
+  syncZoomButtons();
   const cache = state.cache;
   const i = state.cursor;
   const bits = [];
@@ -518,12 +525,6 @@ function bindChart() {
     state.view = { i0: 0, i1: state.cache.n };
     draw();
   });
-  canvas.addEventListener('wheel', (event) => {
-    event.preventDefault();
-    if (!state.cache) return;
-    const index = hitIndex(canvas, event.clientX, state.view);
-    zoomAt(index, event.deltaY > 0 ? 1.18 : 1 / 1.18);
-  }, { passive: false });
 }
 
 function pan(dx, canvas) {
@@ -541,15 +542,33 @@ function pan(dx, canvas) {
 function zoomAt(cursor, factor) {
   const n = state.cache.n;
   const span = Math.max(1, state.view.i1 - state.view.i0);
-  const next = Math.max(40, Math.min(n, span * factor));
+  const next = Math.max(40, Math.min(n, Math.round(span * factor)));
   const ratio = (cursor - state.view.i0) / span;
-  let i0 = cursor - ratio * next;
+  let i0 = Math.round(cursor - ratio * next);
   let i1 = i0 + next;
   if (i0 < 0) { i1 -= i0; i0 = 0; }
   if (i1 > n) { i0 -= i1 - n; i1 = n; }
   state.view = { i0: Math.max(0, i0), i1: Math.min(n, Math.max(i0 + 1, i1)) };
-  state.cursor = Math.max(state.view.i0, Math.min(state.view.i1 - 1, cursor));
+  state.cursor = Math.max(state.view.i0, Math.min(state.view.i1 - 1, Math.round(cursor)));
   draw();
+}
+
+function zoomBy(factor) {
+  if (!state.cache) return;
+  const span = Math.max(1, state.view.i1 - state.view.i0);
+  const cursor = state.cursor != null && state.cursor >= state.view.i0 && state.cursor < state.view.i1
+    ? state.cursor
+    : Math.round(state.view.i0 + span / 2);
+  zoomAt(cursor, factor);
+}
+
+function syncZoomButtons() {
+  const span = state.cache ? state.view.i1 - state.view.i0 : 0;
+  const n = state.cache?.n || 0;
+  const zoomIn = document.querySelector('[data-action="zoom-in"]');
+  const zoomOut = document.querySelector('[data-action="zoom-out"]');
+  if (zoomIn) zoomIn.disabled = !n || span <= 40;
+  if (zoomOut) zoomOut.disabled = !n || (state.view.i0 <= 0 && state.view.i1 >= n);
 }
 
 const SEVERITY = { critique: 'Critique', attention: 'Attention', info: 'Info' };
@@ -633,8 +652,17 @@ function chartPanel(title, meta) {
     <header class="panel-head"><h2 class="panel-title">${icon('activity')}${esc(title)}</h2><span class="panel-meta">${esc(meta)}</span></header>
     <div class="panel-body stack">
       ${traceBar()}
-      <div class="chart-wrap"><div id="readout" class="readout"></div><canvas id="chart" aria-label="Courbes synchronisées"></canvas></div>
-      <p class="hint">Molette : zoom · Glisser : déplacer · Double-clic : tout afficher · Flèches gauche et droite : déplacer le curseur</p>
+      <div class="chart-wrap">
+        <div class="chart-toolbar">
+          <div id="readout" class="readout"></div>
+          <div class="chart-zoom" role="group" aria-label="Zoom des courbes">
+            <button type="button" class="btn btn-icon btn-sm" data-action="zoom-out" aria-label="Rétrécir les courbes" title="Rétrécir">${icon('minus', 14)}</button>
+            <button type="button" class="btn btn-icon btn-sm" data-action="zoom-in" aria-label="Agrandir les courbes" title="Agrandir">${icon('plus', 14)}</button>
+          </div>
+        </div>
+        <canvas id="chart" aria-label="Courbes synchronisées"></canvas>
+      </div>
+      <p class="hint">+ et − : zoom · Glisser : déplacer · Double-clic : tout afficher · Flèches gauche et droite : déplacer le curseur</p>
     </div>
   </section>`;
 }
@@ -1054,11 +1082,13 @@ function refreshAiConfig(provider, values) {
   if (!$('ai-config')) return;
   $('ai-config').innerHTML = aiConfig(provider, values);
   $('ai-key-chip').innerHTML = keyChip(provider);
+  enhanceSelects();
 }
 
 function refreshModelField(provider) {
   if (!$('ai-model-field') || selectedProvider() !== provider) return;
   $('ai-model-field').innerHTML = modelField(provider, $('ai-model')?.value || '');
+  enhanceSelects();
 }
 
 async function loadModels(provider, force = false) {
@@ -1123,6 +1153,115 @@ function render() {
     bindChart();
     draw();
   }
+  enhanceSelects();
+}
+
+let openSelect = null;
+
+function closeSelectList() {
+  if (!openSelect) return;
+  openSelect.button.setAttribute('aria-expanded', 'false');
+  openSelect.list.remove();
+  openSelect = null;
+}
+
+function positionSelectList(button, list) {
+  const rect = button.getBoundingClientRect();
+  const width = Math.max(rect.width, 180);
+  list.style.minWidth = `${width}px`;
+  const height = Math.min(280, list.scrollHeight);
+  const spaceBelow = window.innerHeight - rect.bottom - 8;
+  const top = spaceBelow < height && rect.top > spaceBelow
+    ? Math.max(8, rect.top - height - 4)
+    : rect.bottom + 4;
+  const left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8);
+  list.style.top = `${top}px`;
+  list.style.left = `${left}px`;
+}
+
+function syncSelectTrigger(wrap) {
+  const select = wrap.querySelector('select');
+  const button = wrap.querySelector('.select-trigger');
+  const option = select.selectedOptions[0];
+  button.querySelector('span').textContent = option ? option.textContent : '';
+  button.disabled = select.disabled;
+}
+
+function chooseSelectOption(value) {
+  if (!openSelect) return;
+  const { wrap, select, button } = openSelect;
+  if (select.value !== value) {
+    select.value = value;
+    syncSelectTrigger(wrap);
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  closeSelectList();
+  if (button.isConnected) button.focus();
+}
+
+function openSelectList(wrap) {
+  const select = wrap.querySelector('select');
+  const button = wrap.querySelector('.select-trigger');
+  if (!select || select.disabled) return;
+  if (openSelect?.wrap === wrap) {
+    closeSelectList();
+    return;
+  }
+  closeSelectList();
+  const list = document.createElement('div');
+  list.className = `select-list${select.classList.contains('mono') ? ' mono' : ''}`;
+  list.setAttribute('role', 'listbox');
+  for (const option of select.options) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'select-option';
+    item.setAttribute('role', 'option');
+    item.dataset.value = option.value;
+    item.textContent = option.textContent;
+    item.setAttribute('aria-selected', String(option.selected));
+    item.disabled = option.disabled;
+    list.appendChild(item);
+  }
+  document.body.appendChild(list);
+  positionSelectList(button, list);
+  button.setAttribute('aria-expanded', 'true');
+  openSelect = { wrap, select, button, list };
+  list.addEventListener('click', (event) => {
+    const option = eventTargetElement(event)?.closest('.select-option');
+    if (option && openSelect?.list === list && !option.disabled) chooseSelectOption(option.dataset.value);
+  });
+  (list.querySelector('[aria-selected="true"]') || list.querySelector('.select-option'))?.focus();
+}
+
+function enhanceSelects() {
+  closeSelectList();
+  for (const select of document.querySelectorAll('select')) {
+    if (select.closest('.select')) continue;
+    const wrap = document.createElement('div');
+    wrap.className = ['select', select.classList.contains('mono') ? 'mono' : '', select.classList.contains('control-sm') ? 'control-sm' : '', select.classList.contains('grow') ? 'grow' : ''].filter(Boolean).join(' ');
+    select.parentNode.insertBefore(wrap, select);
+    wrap.appendChild(select);
+    select.classList.add('select-native');
+    select.tabIndex = -1;
+    select.setAttribute('aria-hidden', 'true');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'select-trigger';
+    button.setAttribute('aria-haspopup', 'listbox');
+    button.setAttribute('aria-expanded', 'false');
+    if (select.getAttribute('aria-label')) button.setAttribute('aria-label', select.getAttribute('aria-label'));
+    button.innerHTML = '<span></span>';
+    wrap.appendChild(button);
+    syncSelectTrigger(wrap);
+  }
+}
+
+function moveSelectFocus(step) {
+  if (!openSelect) return;
+  const items = [...openSelect.list.querySelectorAll('.select-option:not(:disabled)')];
+  if (!items.length) return;
+  const index = Math.max(0, items.indexOf(document.activeElement));
+  items[(index + step + items.length) % items.length].focus();
 }
 
 async function chooseDate(id, value) {
@@ -1306,7 +1445,7 @@ async function exportAs(kind) {
     return;
   }
   if (kind === 'print') {
-    window.print();
+    printReport();
     return;
   }
   const types = kind === 'html' ? ['html'] : kind === 'csv' ? ['csv'] : ['md'];
@@ -1322,8 +1461,33 @@ async function exportAs(kind) {
 const EXPORT_CSS = `
 body.report-doc { display: block; height: auto; overflow: visible; padding: 32px 16px 48px; background: var(--base); }
 body.report-doc .report { max-width: 880px; margin: 0 auto; }
-body.report-doc .editable { min-height: 0; }
+body.report-doc .interpretation { min-height: 0; }
 body.report-doc input[type="checkbox"] { pointer-events: none; }`;
+
+function freezeInterpretation(root, source) {
+  const box = root.querySelector('#interpretation');
+  if (!box) return null;
+  const rendered = document.createElement('div');
+  rendered.className = 'interpretation';
+  rendered.innerHTML = interpretationHtml(source ?? box.textContent ?? '');
+  box.replaceWith(rendered);
+  return rendered;
+}
+
+function printReport() {
+  const box = $('interpretation');
+  if (!box) {
+    window.print();
+    return;
+  }
+  const rendered = freezeInterpretation(box.parentNode, currentInterpretation());
+  const restore = () => {
+    if (rendered?.isConnected) rendered.replaceWith(box);
+    window.removeEventListener('afterprint', restore);
+  };
+  window.addEventListener('afterprint', restore);
+  window.print();
+}
 
 function appCss() {
   return [...document.styleSheets].map((sheet) => {
@@ -1343,7 +1507,7 @@ function standaloneReport(markdown) {
   copy.querySelectorAll('input[type="checkbox"]').forEach((box, i) => box.toggleAttribute('checked', boxes[i]?.checked));
   copy.querySelectorAll('.chart-screen, .hint').forEach((node) => node.remove());
   copy.querySelectorAll('.chart-print').forEach((node) => node.classList.remove('chart-print'));
-  copy.querySelectorAll('[contenteditable]').forEach((node) => node.removeAttribute('contenteditable'));
+  freezeInterpretation(copy, currentInterpretation());
   return `<!DOCTYPE html>
 <html lang="fr" data-theme="light">
 <head>
@@ -1386,6 +1550,8 @@ function onMainClick(event) {
   if (action === 'open-file') { state.activeId = id; setScreen('analyse'); }
   if (action === 'correct-date') correctDate(id);
   if (action === 'merge') mergeDate(key);
+  if (action === 'zoom-in') zoomBy(1 / 1.18);
+  if (action === 'zoom-out') zoomBy(1.18);
   if (action === 'trace') {
     if (state.traces.has(target.dataset.key)) state.traces.delete(target.dataset.key);
     else state.traces.add(target.dataset.key);
@@ -1508,6 +1674,7 @@ async function init() {
   state.library = loaded.library;
   state.savedReports = loaded.reports;
   document.documentElement.dataset.theme = state.settings.theme;
+  await tiny.win.setChrome({ menu: false });
   await tiny.menu.set([
     { role: 'edit', items: [{ role: 'standard' }] },
     { title: 'Fichier', items: [
@@ -1535,6 +1702,27 @@ async function init() {
   $('btn-export').addEventListener('click', () => exportAs('md'));
   $('main').addEventListener('click', onMainClick);
   $('main').addEventListener('change', onMainChange);
+  document.addEventListener('click', (event) => {
+    const target = eventTargetElement(event);
+    if (!target) return;
+    const trigger = target.closest('.select-trigger');
+    if (trigger) {
+      openSelectList(trigger.closest('.select'));
+      return;
+    }
+    const labelled = target.closest('label')?.querySelector('.select');
+    if (labelled && !target.closest('select, input, button, a')) {
+      openSelectList(labelled);
+      return;
+    }
+    const option = target.closest('.select-option');
+    if (option && openSelect?.list.contains(option)) {
+      chooseSelectOption(option.dataset.value);
+      return;
+    }
+    if (openSelect && !target.closest('.select-list')) closeSelectList();
+  });
+  $('main').addEventListener('scroll', closeSelectList);
   $('main').addEventListener('input', (event) => {
     if (event.target.id === 'interpretation' && state.report) {
       state.report.interpretation = event.target.innerText;
@@ -1550,7 +1738,27 @@ async function init() {
     }
   });
   window.addEventListener('keydown', (event) => {
-    const typing = event.target.closest('input, textarea, select, [contenteditable="true"]');
+    if (openSelect) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        const button = openSelect.button;
+        closeSelectList();
+        button.focus();
+        return;
+      }
+      if (event.key === 'ArrowDown') { event.preventDefault(); moveSelectFocus(1); return; }
+      if (event.key === 'ArrowUp') { event.preventDefault(); moveSelectFocus(-1); return; }
+      if (event.key === 'Enter' || event.key === ' ') {
+        const option = document.activeElement?.closest?.('.select-option');
+        if (option) { event.preventDefault(); chooseSelectOption(option.dataset.value); return; }
+      }
+      if (event.key === 'Tab') closeSelectList();
+    } else if (eventTargetElement(event)?.closest('.select-trigger') && (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      openSelectList(eventTargetElement(event).closest('.select'));
+      return;
+    }
+    const typing = eventTargetElement(event)?.closest('input, textarea, select, .select-trigger, [contenteditable="true"]');
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'o') { event.preventDefault(); importDialog(); }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'g') { event.preventDefault(); prepareReport(); }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'e') { event.preventDefault(); exportAs('md'); }
